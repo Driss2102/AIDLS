@@ -1,0 +1,14 @@
+{
+  "name": "webs-reservation-salles",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test",
+    "check:context": "node scripts/check-context.mjs",
+    "check": "npm run check:context && npm test",
+    "demo:change": "node scripts/demo-change.mjs"
+  }
+}

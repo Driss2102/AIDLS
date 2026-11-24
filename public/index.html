@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>WebS | Réservation de salles</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <main>
+    <header class="page-heading">
+      <span class="wordmark">WebS</span>
+      <h1>Réservation de salles</h1>
+      <p>Consulte les créneaux, réserve une salle ou annule une réservation.</p>
+    </header>
+
+    <section class="rule" aria-labelledby="rule-title">
+      <div>
+        <h2 id="rule-title">Règle d’annulation</h2>
+        <p id="policy">Chargement de la règle…</p>
+      </div>
+      <span class="version" id="policy-version" hidden></span>
+    </section>
+
+    <div class="layout">
+      <section class="panel" aria-labelledby="new-title">
+        <h2 id="new-title">Réserver une salle</h2>
+        <form id="booking-form">
+          <label for="room">Salle</label>
+          <select name="roomId" id="room" required></select>
+          <label for="start">Date et heure de début</label>
+          <input type="datetime-local" name="startsAt" id="start" required>
+          <p class="muted">Durée du créneau de 1 heure.</p>
+          <button type="submit" disabled>Réserver</button>
+        </form>
+      </section>
+
+      <section class="panel" aria-labelledby="bookings-title">
+        <div class="section-heading">
+          <h2 id="bookings-title">Réservations</h2>
+          <button class="secondary" type="button" id="refresh">Actualiser</button>
+        </div>
+        <div id="bookings" aria-busy="true"></div>
+      </section>
+    </div>
+    <p id="message" role="status" aria-live="polite"></p>
+  </main>
+</body>
+</html>

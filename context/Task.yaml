@@ -1,0 +1,16 @@
+tasks:
+  - id: T-API-01
+    requirement: REQ-07
+    context_version: 1
+    owner: api
+    status: in-progress
+  - id: T-UI-01
+    requirement: REQ-07
+    context_version: 1
+    owner: interface
+    status: in-progress
+  - id: T-TEST-01
+    requirement: REQ-07
+    context_version: 1
+    owner: tests
+    status: in-progress

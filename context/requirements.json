@@ -1,0 +1,7 @@
+{
+  "REQ-07": {
+    "title": "Délai minimal pour annuler une réservation",
+    "version": 1,
+    "minCancellationNoticeHours": 24
+  }
+}

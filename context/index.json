@@ -1,0 +1,6 @@
+{
+  "overview": "context/project-overview.md",
+  "architecture": "context/architecture.md",
+  "requirements": "context/requirements.json",
+  "tasks": "context/Task.yaml"
+}
