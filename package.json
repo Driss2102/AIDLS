@@ -9,6 +9,7 @@
     "test": "node --test",
     "check:context": "node scripts/check-context.mjs",
     "check": "npm run check:context && npm test",
-    "demo:change": "node scripts/demo-change.mjs"
+    "demo:change": "node scripts/demo-change.mjs",
+    "clickup": "node scripts/clickup.mjs"
   }
 }

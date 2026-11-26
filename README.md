@@ -1,5 +1,8 @@
 # WebS — Réservation de salles
 
+La branche `demo/clickup-flow` part de la version 24 h. Le déroulé ClickUp et
+la validation par le PO sont décrits dans [Workflow AI-DLC](docs/workflow-clickup.md).
+
 Prototype de Master Web Services pour montrer comment un changement d’exigence
 du Product Owner se propage aux tâches API, interface et tests pendant le
 développement. Les réservations de démonstration sont recréées à chaque
