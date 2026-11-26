@@ -71,6 +71,12 @@ export function parseWebhook(raw, signature, secret, ticketId, webhookId) {
   return { status: 202 };
 }
 
+export async function receiveTaskUpdate({ raw, signature, secret, ticketId, webhookId }, onUpdate) {
+  const { status } = parseWebhook(raw, signature, secret, ticketId, webhookId);
+  if (status === 202) await onUpdate();
+  return status;
+}
+
 export function authorizeRevision(impact, approval) {
   if (!impact) throw new Error('Aucun changement métier en attente.');
   if (approval?.fingerprint !== impact.fingerprint || approval?.ticketId !== impact.ticketId) {

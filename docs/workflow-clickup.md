@@ -6,17 +6,29 @@ de la branche, puis ouvre une modification pendant le développement. La
 révision métier est calculée à partir du bloc `Exigence métier`. Un ajout au
 bloc `Suivi de livraison`, comme le lien de la PR, laisse cette révision intacte.
 
-## Essai local
+## Démonstration locale
 
-```powershell
-npm.cmd run clickup -- demo
+```cmd
+npm.cmd run clickup -- local init
+npm.cmd run clickup -- local check
+npm.cmd run clickup -- local change 2
+npm.cmd run clickup -- local handoff
 npm.cmd run check
 ```
 
-La première commande rejoue un événement signé avec les données d’essai. Le
-rapport indique la révision examinée, les tâches à reprendre et les cas à 1 h,
-2 h et 3 h. La tentative de continuer sans approbation est refusée. Le code
-métier de cette branche applique la V1 de 24 h.
+`local init` fixe la V1 à 24 h. `local change 2` modifie la copie locale du
+ticket et livre une notification signée au même traitement que le webhook
+ClickUp. Le rapport indique les tâches touchées et les cas à 1 h, 2 h et 3 h.
+Avant la décision du PO, `local handoff` échoue comme prévu. `npm.cmd run check`
+vérifie les tests de la V1. Une fois la décision prise, la commande
+`local approve <EMPREINTE>` enregistre l’accord dans `.webs-workflow/local/`.
+`local handoff` fournit alors la consigne de développement, tandis que `local
+check` exige le contexte et le code correspondant à la révision approuvée.
+
+L’option `--with-agent` après `local change 2` déclenche une analyse Codex en
+lecture seule si le CLI est configuré. Le rapport déterministe est disponible
+à chaque révision sans connexion. Pour une répétition rapide sans état, lancer
+`npm.cmd run clickup -- demo`.
 
 ## Raccordement ClickUp
 
@@ -56,7 +68,8 @@ d’impact et d’agent sont dans `.webs-workflow/`, un dossier ignoré par Git.
    pour un opérateur humain dans son terminal. Le mode d’analyse de l’agent ne
    dispose pas d’écriture. Une nouvelle description rend l’ancienne décision
    inapplicable si son empreinte diffère.
-3. L’agent de développement actualise la branche après cette décision. Il
+3. Lancer `npm.cmd run clickup -- handoff` pour produire la consigne après
+   vérification de la décision. L’agent de développement actualise la branche. Il
    relit le ticket, synchronise `requirements.json`, `Task.yaml` et la règle de
    l’API, puis vérifie le rendu et les cas à 1 h, 2 h et 3 h. La commande
    `npm.cmd run clickup -- check` relit la demande courante et échoue tant que
@@ -66,6 +79,8 @@ d’impact et d’agent sont dans `.webs-workflow/`, un dossier ignoré par Git.
    vérifie le contexte versionné et les tests. Le contrôle en direct du ticket
    s’exécute séparément avec `clickup -- check` avant la revue. La protection de
    la branche distante peut rendre le test CI et une revue humaine obligatoires.
+   Le [modèle de pull request](../.github/pull_request_template.md) prévoit un
+   emplacement pour renseigner le résultat du contrôle du ticket.
 
 Le flux fournit une preuve locale pour le changement V1 → V2. Les tests GitHub,
 l’arrivée d’un événement ClickUp réel et le lancement automatique de Codex se

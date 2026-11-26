@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { authorizeRevision, formatImpact, impactOf, parseWebhook, snapshotTicket } from '../scripts/ticket-flow.mjs';
+import { authorizeRevision, formatImpact, impactOf, parseWebhook, receiveTaskUpdate, snapshotTicket } from '../scripts/ticket-flow.mjs';
 
 const initialText = readFileSync(new URL('../context/clickup-ticket.md', import.meta.url), 'utf8');
 const task = (description) => ({ id: 'webs1', markdown_description: description });
@@ -42,4 +42,20 @@ test('une décision humaine ne vaut que pour la révision examinée', () => {
   assert.doesNotThrow(() => authorizeRevision(impact, approval));
   const newChange = snapshotTicket(task(initialText.replaceAll('24 h', '4 h')));
   assert.throws(() => authorizeRevision(impactOf(baseline, newChange), approval), /approbation/);
+});
+
+test('une notification valide déclenche la lecture du ticket et remonte les erreurs de traitement', async () => {
+  const raw = Buffer.from('{"event":"taskUpdated","task_id":"webs1","webhook_id":"h1"}');
+  const secret = 'demo';
+  const signature = createHmac('sha256', secret).update(raw).digest('hex');
+  const received = { raw, secret, signature, ticketId: 'webs1', webhookId: 'h1' };
+  let impact;
+  const analyze = async () => { impact = impactOf(baseline, updated); };
+
+  assert.equal(await receiveTaskUpdate({ ...received, webhookId: 'another' }, analyze), 204);
+  assert.equal(impact, undefined);
+  assert.equal(await receiveTaskUpdate(received, analyze), 202);
+  assert.equal(impact.status, 'awaiting-approval');
+  assert.equal(impact.fingerprint, updated.fingerprint);
+  await assert.rejects(receiveTaskUpdate(received, async () => { throw new Error('Ticket indisponible'); }), /Ticket indisponible/);
 });

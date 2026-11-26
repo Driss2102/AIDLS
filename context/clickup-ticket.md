@@ -12,5 +12,6 @@ réservation avant la date de début afin de libérer le créneau.
 ## Suivi de livraison
 
 - Projet Master Web Services, exigence `REQ-07`.
+- Dépôt de la démonstration : [AIDLS](https://github.com/Driss2102/AIDLS).
 - Toute modification métier déclenche une analyse d’impact avant modification du code.
 - La revue de la pull request vérifie le lien avec ce ticket et les résultats des tests.
