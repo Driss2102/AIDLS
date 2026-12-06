@@ -27,12 +27,14 @@ export class Engine {
     if(!ticket) {
       ticket=newTicket(task.id,snapshot);this.store.save(ticket);this.store.event(ticket.id,'ticket_created',{revision:1});
       this.notify(ticket,'created','Nouveau besoin reçu. L’agent PO prépare la clarification et le parcours.','po');
+      this.notify(ticket,'root-created','AIDLS a reçu le besoin. Le parcours et les validations seront suivis dans les sous-tâches.','root');
     } else if(snapshot.sourceUpdated&&snapshot.sourceUpdated<(ticket.sourceUpdated??0)) {
       return ticket;
     } else if(applyRevision(ticket,snapshot)) {
       this.store.save(ticket);this.store.event(ticket.id,'requirement_changed',{revision:ticket.revision});
       if(ticket.pr)this.store.enqueue(`draft:${ticket.id}:${ticket.revision}`,ticket.id,'pr_draft',{pr:ticket.pr});
       this.notify(ticket,`change-v${ticket.revision}`,ticket.artifacts.at(-1).report,'po');
+      this.notify(ticket,`root-change-v${ticket.revision}`,`V${ticket.revision} : les travaux sont suspendus jusqu’à décision sur le changement.`,'root');
     } else if(snapshot.sourceUpdated>(ticket.sourceUpdated??0)) {
       ticket.sourceUpdated=snapshot.sourceUpdated;this.store.save(ticket);
     }
@@ -65,7 +67,7 @@ export class Engine {
         if(item.kind==='clickup') {
           if(!this.getSettings().clickupToken)continue;
           const role=item.value.role;
-          let target=ticket.subtasks[role];
+          let target=role==='root'?ticket.id:ticket.subtasks[role];
           if(!target) {
             target=await this.clickup.ensureSubtask(ticket,role);
             const fresh=this.store.get(ticket.id);fresh.subtasks[role]=target;this.store.save(fresh);
@@ -137,6 +139,7 @@ export class Engine {
     const current=this.store.get(id);current.pr=pr;current.status='awaiting_approval';current.resumeStatus=null;
     this.store.save(current);
     this.notify(current,`pr-${revision}-${pr.head}`,`PR brouillon : ${pr.url}\nTests locaux réussis. Validation technique attendue. CI contrôlée sur ${pr.head}.`,'developer');
+    this.notify(current,`root-pr-${revision}-${pr.head}`,`PR brouillon pour V${revision} : ${pr.url}\nTests locaux réussis ; validation technique et acceptation PO attendues.`,'root');
     this.store.event(id,'pr_published',{url:pr.url,sha:pr.head});
   }
   async decide(id,decision) {
@@ -196,6 +199,7 @@ export class Engine {
     try {await this.ensureRemote(id,revision);}catch(error){await this.github.draft(ticket.pr);throw error;}
     current=this.store.get(id);current.status='complete';current.ready=true;this.store.save(current);
     this.notify(current,`complete-v${revision}`,'Livraison terminée : tests locaux et CI réussis, validation technique et acceptation PO enregistrées. PR prête pour revue : '+current.pr.url,'po','complete');
+    this.notify(current,`root-complete-v${revision}`,`V${revision} livrée : tests locaux et CI réussis, décisions humaines enregistrées. PR prête pour revue : ${current.pr.url}`,'root','complete');
     this.store.event(id,'completed',{pr:current.pr.url,revision});
   }
   async tick({sync=true}={}) {

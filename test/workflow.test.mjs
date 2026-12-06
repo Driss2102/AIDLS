@@ -124,8 +124,8 @@ test('SQLite conserve le travail après redémarrage et les appels échoués com
 });
 
 test('synchronisations répétées : un seul ticket et un seul message de création dans l’outbox',async t=>{
-  const f=fixture(t);await f.engine.sync();await f.engine.sync();assert.equal(f.store.list().length,1);assert.equal(f.store.pending().length,1);
-  await f.engine.flush();await f.engine.flush();assert.equal(f.counts.comments.length,1);
+  const f=fixture(t);await f.engine.sync();await f.engine.sync();assert.equal(f.store.list().length,1);assert.equal(f.store.pending().length,2);
+  await f.engine.flush();await f.engine.flush();assert.equal(f.counts.comments.length,2);
 });
 
 test('ClickUp : après une réponse réseau perdue, un commentaire déjà écrit est retrouvé',async()=>{
