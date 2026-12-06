@@ -1,0 +1,23 @@
+{
+  "id": "webs",
+  "name": "WebS — Réservation de salles",
+  "repository": "Driss2102/AIDLS",
+  "baseRef": "feat/ai-workflow",
+  "clickupListId": "1200480000080294",
+  "clickupAssignee": 314531952,
+  "human": "Driss — démonstration mono-utilisateur",
+  "contextFiles": ["context/project-overview.md", "context/architecture.md", "context/requirements.json", "context/Task.yaml"],
+  "readPaths": ["public/", "src/", "test/reservations.test.mjs", "server.mjs", "context/", "package.json"],
+  "writePaths": {
+    "po": [],
+    "architect": [],
+    "frontend": ["public/"],
+    "developer": ["public/", "src/", "server.mjs", "test/reservations.test.mjs", "context/requirements.json", "context/Task.yaml"]
+  },
+  "commands": {
+    "check": ["node", "workflow/project-check.mjs"]
+  },
+  "previewCommand": ["node", "--permission", "--allow-fs-read=.", "server.mjs"],
+  "pollSeconds": 60,
+  "limits": {"daily": 40, "ticket": 20, "role": 6, "testCorrections": 2}
+}

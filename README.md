@@ -1,72 +1,42 @@
-# WebS — Réservation de salles
+# AIDLS — Atelier local de développement avec agents IA
 
-La branche `demo/clickup-flow` part de la version 24 h. Le déroulé ClickUp et
-la validation par le PO sont décrits dans [Workflow AI-DLC](docs/workflow-clickup.md).
-
-Prototype de Master Web Services pour montrer comment un changement d’exigence
-du Product Owner se propage aux tâches API, interface et tests pendant le
-développement. Les réservations de démonstration sont recréées à chaque
-démarrage. Les rôles d’agents sont représentés par des tâches versionnées.
+Prototype ClickUp → agents PO / architecte / frontend / développeur → validations
+humaines → pull request GitHub testée. Une personne peut jouer les quatre rôles.
+Le projet de démonstration est une application de réservation de salles.
 
 ## Démarrer
 
-Node.js 20 ou plus récent et Git sont requis. Ouvrir PowerShell dans le dossier
-du projet et exécuter la commande suivante.
+Node.js **24.15+**, Git et des clés OpenRouter, ClickUp et GitHub sont nécessaires
+pour les intégrations réelles. Aucun package npm à installer.
 
 ```powershell
-npm.cmd start
+./Start-AIDLS.ps1
 ```
 
-Ouvrir [http://localhost:3000](http://localhost:3000). Trois réservations sont
-créées au démarrage, à 1 h, 3 h et 26 h. Le délai affiché et le bouton
-d’annulation reflètent ce que l’API autorise au moment du chargement.
+Ouvrir **http://127.0.0.1:3030**, enregistrer les clés dans Configuration, puis
+créer le ticket de démonstration. Les clés et l’état SQLite restent hors de Git.
+Le modèle initial est `openrouter/free`, avec des limites locales et sans repli
+vers un modèle payant.
 
-## Rejouer le changement
+Le bouton **Voir l’application du ticket** démarre sa version sur le port 3000.
+Pour lancer uniquement l’application de référence : `npm.cmd start`.
+
+## Tester et comprendre
 
 ```powershell
-npm.cmd run demo:change
-git log --oneline --decorate
-git diff v1 change-requested -- context
-git diff change-requested v2
 npm.cmd run check
+npm.cmd run test:workflow
 ```
 
-| Étape Git | Politique approuvée par le PO | Réaction attendue |
-|---|---|---|
-| `v1` | V1, 24 h | Les tâches travaillent avec la V1. Une demande à 3 h est refusée. |
-| `change-requested` | V2, 2 h | Les tâches associées passent à `needs-review`. Le contrôle signale les versions obsolètes et le test HTTP à 3 h échoue sur l’ancienne API. |
-| `v2` | V2, 2 h | Les tâches sont alignées. Une demande à 3 h est acceptée et une demande à 1 h est refusée. |
+Le [guide de démonstration](docs/workflow-clickup.md) décrit les clés, les rôles,
+le changement 24 h → 2 h, les quotas, la reprise et les limites du prototype.
+Le profil de projet se trouve dans `profiles/webs.json`. Le moteur et le tableau
+sont dans `workflow/` ; la mémoire persistante et les worktrees dans `.runtime/`.
 
-Pour essayer le contrôle sur le code intermédiaire, utiliser un clone local
-séparé afin de conserver le dossier de travail sur la V2.
+Une approbation est liée à une révision et à un livrable précis. Un besoin modifié
+suspend le travail et invalide les anciennes décisions. Une livraison exige les
+tests locaux, la CI du commit de PR, la validation technique et l’acceptation PO.
 
-```powershell
-git clone . ../webS-avant-synchronisation
-git -C ../webS-avant-synchronisation switch --detach change-requested
-Push-Location ../webS-avant-synchronisation
-try {
-    npm.cmd run check:context
-    npm.cmd test
-} finally {
-    Pop-Location
-}
-```
-
-Le contrôle de contexte indique les tâches à reprendre et retourne un code de
-sortie non nul. Les tâches sont mises à jour dans le workflow Git local. Un
-développeur ou son agent lit la version approuvée, actualise son travail et
-renseigne la version de contexte associée à sa tâche. `npm.cmd run check` est
-la commande à lancer avant l’intégration.
-
-## API REST
-
-| Méthode et route | Résultat |
-|---|---|
-| `GET /api/rooms` | Liste les salles. |
-| `GET /api/reservations` | Liste les réservations et expose la version, le délai et l’éligibilité de chacune. |
-| `POST /api/reservations` | Crée un créneau d’une heure. Le corps JSON contient `roomId` et `startsAt`, au format UTC `YYYY-MM-DDTHH:mm:ss.sssZ`. |
-| `POST /api/reservations/:id/cancel` | Annule si le délai le permet. Retourne `409` si la réservation est trop proche. |
-
-Les fichiers de contexte sont référencés dans `context/index.json`. La règle
-approuvée est dans `context/requirements.json`, la mise en œuvre dans
-`src/cancellation-policy.mjs` et les tests dans `test/reservations.test.mjs`.
+La branche `feat/ai-workflow` sert de base aux PR `aidls/<ticket>`. Aucune fusion
+ou mise en production automatique. Les tests utilisent des réponses contrôlées ;
+la recette avec les trois services réels demande les clés et les validations humaines.
