@@ -178,12 +178,17 @@ export class Engine {
     if(ticket.status==='awaiting_acceptance')this.notify(ticket,`acceptance-${ticket.pendingArtifact}`,'Validation technique enregistrée. Acceptation métier finale attendue du PO.','po');
     return ticket;
   }
-  resume(id,{comment=''}={}) {
+  resume(id,{comment='',restartAgent=false}={}) {
     const ticket=this.store.get(id);if(!ticket)throw new Error('Ticket introuvable.');
     if(!['paused','blocked','waiting_api'].includes(ticket.status))throw new Error('Cette tâche ne peut pas être reprise dans son état actuel.');
+    if(restartAgent) {
+      const previous=ticket.runs.find(run=>run.id===ticket.activeRun);
+      if(previous&&previous.status!=='done'){previous.status='superseded';previous.supersededAt=new Date().toISOString();}
+      ticket.activeRun=null;
+    }
     ticket.status=ticket.resumeStatus??'queued';ticket.resumeStatus=null;ticket.feedback=comment||ticket.feedback||ticket.error||'';ticket.error=null;
     // Resume interrupted runs from their persisted messages; human revision requests create a new run.
-    this.store.save(ticket);this.store.event(id,'resumed',{comment});return ticket;
+    this.store.save(ticket);this.store.event(id,'resumed',{comment,restartAgent});return ticket;
   }
   async finish(id) {
     const ticket=this.store.get(id),revision=ticket.revision;

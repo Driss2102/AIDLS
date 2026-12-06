@@ -13,6 +13,10 @@ export const TOOLS=[
   functionTool('run_checks','Exécuter les vérifications prédéfinies du projet, sans commande arbitraire.',{}),
   functionTool('submit_work','Terminer en présentant un rapport humain et, pour le PO, les étapes nécessaires après le PO.',{report:str,route:{type:'array',items:{type:'string',enum:['architect','frontend','developer']}},acceptanceCriteria:{type:'array',items:str}},['report'])
 ];
+export function toolsForRole(role,{finishOnly=false}={}) {
+  const names=role==='po'||finishOnly?['submit_work']:role==='architect'?['list_files','read_file','search_files','submit_work']:TOOLS.map(tool=>tool.function.name);
+  return TOOLS.filter(tool=>names.includes(tool.function.name)).map(tool=>tool.function.name==='submit_work'&&role==='po'?{...tool,function:{...tool.function,parameters:{...tool.function.parameters,required:['report','route','acceptanceCriteria']}}}:tool);
+}
 export async function executeTool(profile,ticket,role,name,args,ensureCurrent) {
   ensureCurrent();
   const root=ticket.worktree;
@@ -54,7 +58,7 @@ export function buildMessages(profile,ticket,role,feedback='') {
   const docs=profile.contextFiles.map(path=>({path,content:readFileSync(allowedPath(ticket.worktree,path,profile.readPaths),'utf8')}));
   const approved=ticket.artifacts.filter(a=>a.revision===ticket.revision&&a.kind==='delivery'&&ticket.stages[a.role]?.artifactId===a.id&&ticket.stages[a.role]?.status==='approved'&&a.role!==role).map(a=>({role:a.role,report:a.report,acceptanceCriteria:a.acceptanceCriteria}));
   const instructions={
-    po:'Clarifie le besoin, formule les critères d’acceptation testables et propose route. Omettre architecte/frontend si inutiles. Si une question empêche le travail, expose-la dans le rapport. Ne modifie aucun fichier.',
+    po:'À partir du besoin et du contexte fournis, clarifie le besoin, formule les critères d’acceptation testables et propose route. Ta mission est métier : aucun audit du code ni lancement de tests. Livre directement avec submit_work. Omettre architecte/frontend si inutiles. Si une question empêche le travail, expose-la dans le rapport.',
     architect:'Propose une solution minimale adaptée au code existant, les contrats API, fichiers concernés et dépendances. Ne modifie aucun fichier.',
     frontend:'Implémente réellement les écrans, composants et états utiles dans public/. Utilise les contrats validés. Pas de maquette. Préserve les comportements existants.',
     developer:'Implémente le backend nécessaire et intègre le frontend. Mets en cohérence les exigences versionnées, Task.yaml et la politique métier avec le besoin approuvé. Ajoute les tests pertinents sans supprimer ou affaiblir les tests existants. Lance run_checks. Corrige au plus deux fois les échecs, puis expose les blocages.'
@@ -93,13 +97,18 @@ export class AgentRunner {
         const delay=Math.max(0,3100-(Date.now()-lastCallAt));if(delay)await this.wait(delay);
         ensureCurrent();
         if(JSON.stringify(run.messages).length>100000)throw new Error('Contexte trop volumineux : réduire le périmètre du ticket.');
+        const counts=this.store.callCounts(ticket.id,run.id);
+        const finishOnly=role==='po'||counts.run>=this.profile.limits.role-1||counts.ticket>=this.profile.limits.ticket-1||counts.daily>=this.profile.limits.daily-1;
+        const tools=toolsForRole(role,{finishOnly});
+        const toolChoice=finishOnly?{type:'function',function:{name:'submit_work'}}:'auto';
+        const payload={model:config.model,messages:run.messages,tools,tool_choice:toolChoice,max_tokens:4096};
         const callId=this.store.reserveCall(ticket.id,run.id,this.profile.limits);
         lastCallAt=Date.now();
         let response;
         try {
-          response=this.request?await this.request({model:config.model,messages:run.messages,tools:TOOLS}):await fetch('https://openrouter.ai/api/v1/chat/completions',{
+          response=this.request?await this.request(payload):await fetch('https://openrouter.ai/api/v1/chat/completions',{
             method:'POST',headers:{Authorization:`Bearer ${config.openrouterKey}`,'Content-Type':'application/json','X-Title':'AIDLS Local Workflow'},
-            body:JSON.stringify({model:config.model,messages:run.messages,tools:TOOLS,tool_choice:'auto',max_tokens:4096}),signal:AbortSignal.timeout(120000)
+            body:JSON.stringify(payload),signal:AbortSignal.timeout(120000)
           }).then(async r=>{const value=await r.json();if(!r.ok||value.error)throw new Error(`OpenRouter : HTTP ${r.status}${value.error?.code?' ('+value.error.code+')':''}`);return value;});
           this.store.finishCall(callId,{model:response.model,usage:response.usage??{},ok:true});
         }catch(error){this.store.finishCall(callId,{ok:false,error:error.message});throw error;}
@@ -120,6 +129,7 @@ export class AgentRunner {
           ensureCurrent();let result;
           try {
             const args=JSON.parse(call.function.arguments);
+            if(!tools.some(tool=>tool.function.name===call.function.name))throw new Error('Outil non disponible pour ce rôle ou ce tour : livrer avec submit_work.');
             if(call.function.name==='submit_work') {
               if(submission)throw new Error('Un seul livrable est autorisé par tour.');
               submission=validateSubmission(args,role);result={submitted:true};

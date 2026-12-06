@@ -42,7 +42,9 @@ export class Store {
       const daily = this.db.prepare('SELECT count(*) n FROM calls WHERE day=?').get(day).n;
       const perTicket = this.db.prepare('SELECT count(*) n FROM calls WHERE ticket=?').get(ticket).n;
       const perRun = this.db.prepare('SELECT count(*) n FROM calls WHERE run=?').get(run).n;
-      if (daily >= limits.daily || perTicket >= limits.ticket || perRun >= limits.role) throw new Error('Budget IA atteint : reprise manuelle après ajustement ou renouvellement du quota journalier.');
+      if (daily >= limits.daily) throw new Error('Budget IA journalier atteint : attendre le prochain jour UTC.');
+      if (perTicket >= limits.ticket) throw new Error('Budget IA du ticket atteint : ajuster explicitement le plafond ou créer un nouvel essai.');
+      if (perRun >= limits.role) throw new Error('Budget IA de cette exécution de rôle atteint : examiner son historique avant un nouvel essai.');
       const id = randomUUID();
       this.db.prepare('INSERT INTO calls VALUES (?,?,?,?,?,?)').run(id, day, ticket, run, now.toISOString(), '{}');
       this.db.exec('COMMIT');
@@ -50,6 +52,9 @@ export class Store {
     } catch (error) { this.db.exec('ROLLBACK'); throw error; }
   }
   finishCall(id, value) { this.db.prepare('UPDATE calls SET value=? WHERE id=?').run(JSON.stringify(value), id); }
+  callCounts(ticket,run,now=new Date()) {
+    return {daily:this.db.prepare('SELECT count(*) n FROM calls WHERE day=?').get(now.toISOString().slice(0,10)).n,ticket:this.db.prepare('SELECT count(*) n FROM calls WHERE ticket=?').get(ticket).n,run:this.db.prepare('SELECT count(*) n FROM calls WHERE run=?').get(run).n};
+  }
   calls(ticket) {
     const rows = ticket ? this.db.prepare('SELECT * FROM calls WHERE ticket=? ORDER BY at DESC').all(ticket) : this.db.prepare('SELECT * FROM calls ORDER BY at DESC LIMIT 100').all();
     return rows.map(r => ({...r, value: JSON.parse(r.value)}));

@@ -4,7 +4,7 @@ import { mkdirSync,mkdtempSync,writeFileSync,readFileSync,existsSync,rmSync,syml
 import { resolve,relative } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { Store } from '../workflow/store.mjs';
-import { AgentRunner,executeTool } from '../workflow/agent.mjs';
+import { AgentRunner,executeTool,toolsForRole } from '../workflow/agent.mjs';
 import { allowedPath,prepareWorkspace,cleanEnvironment,runChecks,command } from '../workflow/workspace.mjs';
 import { newTicket,businessSnapshot } from '../workflow/domain.mjs';
 import { saveSettings,settings } from '../workflow/config.mjs';
@@ -88,4 +88,26 @@ test('les permissions Node refusent la lecture hors du répertoire autorisé',as
   const f=fixture(t);
   const result=await command([process.execPath,'--permission',`--allow-fs-read=${resolve(f.root,'public')}`,'--input-type=module','-e',"import { readFileSync } from 'node:fs'; readFileSync('context/doc.md');"],f.root);
   assert.equal(result.ok,false);assert.match(result.output,/ERR_ACCESS_DENIED/);
+});
+
+test('le PO reçoit seulement la livraison métier, avec route et critères obligatoires',async t=>{
+  const f=fixture(t);let calls=0;
+  const runner=new AgentRunner({store:f.store,profile:f.profile,getSettings:()=>({openrouterKey:'test',model:'openrouter/free'}),wait:async()=>{},request:async payload=>{
+    calls++;assert.deepEqual(payload.tools.map(tool=>tool.function.name),['submit_work']);
+    assert.equal(payload.tool_choice.function.name,'submit_work');
+    assert.deepEqual(payload.tools[0].function.parameters.required,['report','route','acceptanceCriteria']);
+    return {choices:[{message:{tool_calls:[{id:'po',type:'function',function:{name:'submit_work',arguments:JSON.stringify({report:'Besoin clarifié',route:['developer'],acceptanceCriteria:['Le besoin est satisfait.']})}}]}}]};
+  }});
+  assert.equal((await runner.run(f.ticket,'po',()=>{})).report,'Besoin clarifié');assert.equal(calls,1);
+  assert.equal(toolsForRole('architect').some(tool=>tool.function.name==='run_checks'),false);
+});
+
+test('le dernier appel autorisé est réservé à la livraison pour éviter une exploration sans fin',async t=>{
+  const f=fixture(t);f.profile.limits.role=2;let calls=0;
+  const runner=new AgentRunner({store:f.store,profile:f.profile,getSettings:()=>({openrouterKey:'test',model:'openrouter/free'}),wait:async()=>{},request:async payload=>{
+    if(++calls===1)return {choices:[{message:{tool_calls:[{id:'read',type:'function',function:{name:'read_file',arguments:'{"path":"public/app.js"}'}}]}}]};
+    assert.deepEqual(payload.tools.map(tool=>tool.function.name),['submit_work']);assert.equal(payload.tool_choice.function.name,'submit_work');
+    return {choices:[{message:{tool_calls:[{id:'done',type:'function',function:{name:'submit_work',arguments:'{"report":"Analyse terminée"}'}}]}}]};
+  }});
+  assert.equal((await runner.run(f.ticket,'architect',()=>{})).report,'Analyse terminée');assert.equal(calls,2);
 });

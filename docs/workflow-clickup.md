@@ -76,6 +76,10 @@ opérations à synchroniser. Les documents complets restent accessibles ; seuls
 les éléments utiles sont transmis à chaque rôle. Les extraits de code et de
 contexte envoyés quittent le poste lors de l’appel au fournisseur IA.
 
+Le PO dispose uniquement de l’outil de livraison métier : il clarifie le besoin
+sans auditer le code. Les autres rôles reçoivent seulement leurs outils utiles ;
+leur dernier appel autorisé est réservé à la présentation du livrable.
+
 Limites locales : 40 requêtes/jour UTC, 20/ticket, 6/exécution de rôle et deux
 cycles de correction des tests. Les tentatives échouées comptent. Les autres
 usages de ta clé OpenRouter peuvent consommer du quota hors de ce programme.
