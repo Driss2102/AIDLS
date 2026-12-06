@@ -56,6 +56,10 @@ test('boucle réelle d’agent : lecture, écriture locale, livraison et modèle
   assert.equal(result.report,'Interface implémentée.');assert.equal(call,3);
   assert.match(readFileSync(resolve(f.root,'public/app.js'),'utf8'),/delivered/);
   assert.equal(f.store.calls('task1').length,3);assert.equal(f.store.calls('task1')[0].value.model,'test/free');
+  const toolEvents=f.store.events('task1').filter(event=>event.kind==='tool_finished');
+  assert.deepEqual(toolEvents.map(event=>event.value.name).sort(),['read_file','submit_work','write_file']);
+  assert.equal(toolEvents.find(event=>event.value.name==='write_file').value.summary.path,'public/app.js');
+  assert.doesNotMatch(JSON.stringify(toolEvents),/export const delivered/);
 });
 test('une réponse ancienne ne peut déclencher aucun outil après changement de contexte',async t=>{
   const f=fixture(t);let stale=false;

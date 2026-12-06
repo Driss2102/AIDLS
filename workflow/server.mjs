@@ -11,8 +11,9 @@ import { AgentRunner } from './agent.mjs';
 import { Engine } from './engine.mjs';
 import { ClickUp,GitHub } from './integrations.mjs';
 import { LABELS,expectedApproval } from './domain.mjs';
+import { ticketLogs } from './logs.mjs';
 
-const staticFiles=new Map([['/',['index.html','text/html; charset=utf-8']],['/app.js',['app.js','text/javascript; charset=utf-8']],['/style.css',['style.css','text/css; charset=utf-8']]]);
+const staticFiles=new Map([['/',['index.html','text/html; charset=utf-8']],['/app.js',['app.js','text/javascript; charset=utf-8']],['/logs.js',['logs.js','text/javascript; charset=utf-8']],['/style.css',['style.css','text/css; charset=utf-8']],['/logs.css',['logs.css','text/css; charset=utf-8']]]);
 export async function readBody(request) {
   let text='';for await(const chunk of request){text+=chunk;if(Buffer.byteLength(text)>1000000)throw new Error('Requête trop volumineuse.');}
   return JSON.parse(text||'{}');
@@ -35,6 +36,12 @@ export function createWorkflowServer({engine,store,profile,getSettings=()=>setti
         const config=getSettings();
         const tickets=store.list().map(t=>({...t,expectedApproval:expectedApproval(t),runs:t.runs.map(({messages,...run})=>run)}));
         return json(response,200,{token,profile:{id:profile.id,name:profile.name,repository:profile.repository,listId:profile.clickupListId,human:profile.human,limits:profile.limits},roles:LABELS,tickets,calls:store.calls(),outbox:store.pending().map(({value,...row})=>row),lastSync:store.meta('lastSync'),syncError:store.meta('syncError'),busy:engine.busy,configuration:{openrouter:!!config.openrouterKey,clickup:!!config.clickupToken,github:!!config.githubToken||!!engine.github?.gitCredential,githubSource:config.githubToken?'token':engine.github?.gitCredential?'git':'missing',model:config.model}});
+      }
+      const logs=/^\/api\/tickets\/([\w-]+)\/logs$/.exec(path);
+      if(request.method==='GET'&&logs){
+        const ticket=store.get(logs[1]);if(!ticket)return json(response,404,{error:'Ticket introuvable.'});
+        const config={...getSettings(),githubToken:getSettings().githubToken||engine.github?.gitCredential};
+        return json(response,200,ticketLogs(ticket,{events:store.events(ticket.id),calls:store.calls(ticket.id),outbox:store.pending(),mask:text=>redact(text,config)}));
       }
       const detail=/^\/api\/tickets\/([\w-]+)$/.exec(path);
       if(request.method==='GET'&&detail) {

@@ -8,6 +8,8 @@ import { businessSnapshot,newTicket } from '../workflow/domain.mjs';
 test('tableau HTTP : configuration masquée, validation protégée et aucune clé dans les réponses',async t=>{
   const store=new Store();const ticket=newTicket('task1',businessSnapshot({id:'task1',name:'Besoin',description:'Texte'}));
   ticket.runs=[{id:'run',messages:[{content:'Contexte privé'}],status:'done'}];store.save(ticket);
+  store.event('task1','agent_waiting',{role:'po',error:'Échec private-openrouter'});
+  store.event('another-ticket','agent_waiting',{error:'Données autre ticket'});
   let decision=null,saved=null;
   const engine={busy:false,decide:async(id,body)=>{decision={id,...body};return {ok:true};},sync:async()=>{},flush:async()=>{}};
   const profile={root:process.cwd(),id:'webs',name:'Démo',human:'Driss',repository:'Driss2102/AIDLS',clickupListId:'list',limits:{daily:40,ticket:20}};
@@ -16,6 +18,9 @@ test('tableau HTTP : configuration masquée, validation protégée et aucune cl�
   t.after(async()=>{await new Promise(r=>server.close(r));store.close();});
   const stateResponse=await fetch(base+'/api/state'),raw=await stateResponse.text(),state=JSON.parse(raw);
   assert.equal(state.configuration.openrouter,true);assert.doesNotMatch(raw,/private-|Contexte privé/);
+  const logs=await (await fetch(base+'/api/tickets/task1/logs')).json();
+  assert.equal(logs.entries.length,1);assert.match(logs.entries[0].message,/secret masqué/);assert.doesNotMatch(JSON.stringify(logs),/private-openrouter|Données autre ticket|Contexte privé/);
+  assert.equal(store.calls('task1').length,0);assert.equal((await fetch(base+'/api/tickets/missing/logs')).status,404);
   assert.equal((await fetch(base+'/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})).status,403);
   assert.equal((await fetch(base+'/api/settings',{method:'POST',headers:{'X-AIDLS-Token':state.token,Origin:'https://attacker.example'},body:'{}'})).status,403);
   const headers={'Content-Type':'application/json','X-AIDLS-Token':state.token};
@@ -25,4 +30,5 @@ test('tableau HTTP : configuration masquée, validation protégée et aucune cl�
   assert.equal(badHost,403);
   const page=await fetch(base+'/');assert.equal(page.status,200);assert.match(page.headers.get('content-security-policy'),/frame-ancestors 'none'/);
   assert.match(await page.text(),/Je joue le rôle/);assert.equal((await fetch(base+'/app.js')).status,200);
+  assert.equal((await fetch(base+'/logs.js')).status,200);assert.equal((await fetch(base+'/logs.css')).status,200);
 });

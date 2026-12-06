@@ -80,7 +80,8 @@ export class Engine {
           await this.github.commentOnce(item.value.pr,item.value.key,item.value.text);
         }
         this.store.sent(item.id);
-      }catch(error){this.store.failed(item.id,redact(error.message,this.getSettings()));}
+        this.store.event(ticket.id,'sync_completed',{service:item.kind,operation:item.value.key??item.id});
+      }catch(error){const message=redact(error.message,this.getSettings());this.store.failed(item.id,message);if(!item.attempts||item.error!==message)this.store.event(item.ticket,'sync_error',{service:item.kind,error:message});}
     }
     }finally{this.flushing=false;}
   }
@@ -92,13 +93,16 @@ export class Engine {
     try {
       await this.workspace(this.profile,ticket);ensure();
       const fresh=this.store.get(id);fresh.worktree=ticket.worktree;fresh.branch=ticket.branch;fresh.baseSha=ticket.baseSha;this.store.save(fresh);ticket=fresh;
+      this.store.event(id,'workspace_prepared',{role,revision,branch:ticket.branch,baseSha:ticket.baseSha});
       const active=ticket.runs.find(r=>r.id===ticket.activeRun&&r.role===role&&r.revision===revision);
       const resumeRun=active?.status==='interrupted'?active:null;
       const result=active?.status==='done'?active.result:await this.agent.run(ticket,role,ensure,{feedback:ticket.feedback??'',resumeRun});
       ensure();
       let checks=null;
       if(role==='developer') {
+        this.store.event(id,'tests_started',{role,revision});
         checks=await this.checks(this.profile,ticket.worktree);ensure();
+        this.store.event(id,'tests_finished',{role,revision,ok:checks.ok,output:checks.output.slice(-6000)});
         if(!checks.ok)throw new Error(`Tests du projet en échec. ${checks.output.slice(-12000)}`);
       }
       const diff=await this.diff(ticket.worktree,ticket.baseSha);ensure();
@@ -134,6 +138,7 @@ export class Engine {
     const ticket=this.store.get(id),revision=ticket.revision;
     const ensure=()=>this.ensure(id,revision);
     await this.ensureRemote(id,revision);
+    this.store.event(id,'pr_publication_started',{role:'developer',revision,branch:ticket.branch});
     const pr=await this.github.publish(ticket,this.prBody(ticket),ensure);
     try {await this.ensureRemote(id,revision);}catch(error){await this.github.draft(pr);throw error;}
     const current=this.store.get(id);current.pr=pr;current.status='awaiting_approval';current.resumeStatus=null;

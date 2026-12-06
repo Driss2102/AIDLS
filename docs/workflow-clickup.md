@@ -48,6 +48,20 @@ donc dans un commentaire, sans prétendre à une revue indépendante.
 
 ## Changement du PO pendant le travail
 
+Le panneau **Logs du ticket**, sous la liste des tickets, regroupe les étapes,
+validations, appels OpenRouter (modèle, tokens et coût déclaré), actions des
+agents et synchronisations. Les filtres permettent de consulter les erreurs
+ou un type d’événement ; **Agrandir** ouvre un journal plus large. L’affichage
+est actualisé toutes les trois secondes sans appel IA supplémentaire. **Pause
+affichage** fige uniquement ce journal, sans suspendre les agents.
+
+Les actions des anciennes exécutions sont reconstituées à partir des outils
+enregistrés et marquées **Archive** : leur heure exacte n’était pas disponible.
+Les nouveaux outils enregistrent début, résultat et erreur. Les clés sont
+masquées ; les prompts, raisonnements internes et contenus complets des fichiers
+ne sont pas exposés dans le journal. Les 500 événements de workflow les plus
+récents sont présentés avec l’historique des appels et outils du ticket.
+
 Activer **Faire une pause après chaque validation d’étape** pour observer les
 passages. Une pause en cours d’agent préserve les fichiers ; sa prochaine action
 contrôlée sera interrompue.

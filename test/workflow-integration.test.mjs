@@ -66,4 +66,6 @@ test('intégration locale : quatre profils IA, vrai worktree, changements métie
   assert.match(finished.artifacts.find(a=>a.role==='developer').checks.output,/tests 5/);
   assert.equal((await git(['status','--porcelain'],root)),'');
   assert.match(await git(['log','-1','--format=%s'],finished.worktree),/developer/);
+  const batchReads=store.events(task.id).filter(event=>event.kind==='tool_started'&&event.value.role==='developer'&&event.value.name==='read_file');
+  assert.equal(batchReads.length,3);assert.equal(new Set(batchReads.map(event=>event.value.messageIndex)).size,1);
 });

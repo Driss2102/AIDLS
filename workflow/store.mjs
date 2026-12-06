@@ -28,7 +28,7 @@ export class Store {
     this.db.prepare('INSERT INTO events(ticket,at,kind,value) VALUES (?,?,?,?)').run(ticket, new Date().toISOString(), kind, JSON.stringify(value));
   }
   events(ticket) {
-    return this.db.prepare('SELECT * FROM events WHERE ticket=? ORDER BY seq DESC LIMIT 100').all(ticket).map(r => ({...r, value: JSON.parse(r.value)}));
+    return this.db.prepare('SELECT * FROM events WHERE ticket=? ORDER BY seq DESC LIMIT 500').all(ticket).map(r => ({...r, value: JSON.parse(r.value)}));
   }
   meta(key, value) {
     if (value !== undefined) this.db.prepare('INSERT INTO meta VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(key, JSON.stringify(value));
@@ -51,7 +51,7 @@ export class Store {
       return id;
     } catch (error) { this.db.exec('ROLLBACK'); throw error; }
   }
-  finishCall(id, value) { this.db.prepare('UPDATE calls SET value=? WHERE id=?').run(JSON.stringify(value), id); }
+  finishCall(id, value) { this.db.prepare('UPDATE calls SET value=? WHERE id=?').run(JSON.stringify({...value,finishedAt:new Date().toISOString()}), id); }
   callCounts(ticket,run,now=new Date()) {
     return {daily:this.db.prepare('SELECT count(*) n FROM calls WHERE day=?').get(now.toISOString().slice(0,10)).n,ticket:this.db.prepare('SELECT count(*) n FROM calls WHERE ticket=?').get(ticket).n,run:this.db.prepare('SELECT count(*) n FROM calls WHERE run=?').get(run).n};
   }

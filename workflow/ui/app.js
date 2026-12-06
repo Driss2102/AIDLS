@@ -1,3 +1,4 @@
+import { createLogPanel } from './logs.js';
 let state=null,selected=null,token='',signature='',loading=false;
 const labels={queued:'Prêt',working:'Agent au travail',awaiting_approval:'Validation attendue',awaiting_change_approval:'Changement à valider',awaiting_acceptance:'Acceptation PO',waiting_api:'Accès / quota à vérifier',blocked:'Bloqué',paused:'En pause',publish_pending:'Publication de la PR',waiting_ci:'CI en attente',complete:'Livré'};
 const $=selector=>document.querySelector(selector);
@@ -8,6 +9,7 @@ async function api(path,body){
   const result=await response.json();if(!response.ok)throw new Error(result.error??'Erreur du serveur');return result;
 }
 async function act(fn){try{await fn();signature='';await refresh();}catch(error){notice(error.message,true);}}
+const logPanel=createLogPanel({api,getTicketId:()=>selected,getRoles:()=>state?.roles??{}});
 function render(){
   $('#connections').innerHTML=[['openrouter','OpenRouter'],['clickup','ClickUp'],['github','GitHub']].map(([key,label])=>`<span class="pill ${state.configuration[key]?'good':'warn'}">${label} · ${state.configuration[key]?(key==='github'&&state.configuration.githubSource==='git'?'session Git existante':'clé enregistrée'):'à configurer'}</span>`).join('');
   $('#count').textContent=state.tickets.length;
@@ -38,6 +40,7 @@ async function refresh(){
     // Keep text being typed even when a background event refreshes the page.
     const feedback=$('#feedback')?.value??'',focus=document.activeElement?.id;
     if(signature!==nextSignature){signature=nextSignature;render();if($('#feedback'))$('#feedback').value=feedback;if(focus==='feedback')$('#feedback')?.focus();}
+    await logPanel.refresh();
   }catch(error){notice(error.message,true);}finally{loading=false;}
 }
 $('#settings-button').addEventListener('click',()=>$('#settings').showModal());

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { allowedPath, writeControlled, git, runChecks } from './workspace.mjs';
 import { LABELS } from './domain.mjs';
+import { summarizeTool } from './logs.mjs';
 
 const functionTool=(name,description,properties,required=[])=>({type:'function',function:{name,description,parameters:{type:'object',properties,required,additionalProperties:false}}});
 const str={type:'string'};
@@ -125,10 +126,13 @@ export class AgentRunner {
           }
         }
         let submission=null;
+        const assistantIndex=run.messages.length-1;
         for(const call of message.tool_calls) {
-          ensureCurrent();let result;
+          ensureCurrent();let result,args={};
+          const toolEvent={runId:run.id,role,revision:ticket.revision,toolCallId:call.id,messageIndex:assistantIndex,name:call.function?.name};
           try {
-            const args=JSON.parse(call.function.arguments);
+            args=JSON.parse(call.function.arguments);
+            this.store.event(ticket.id,'tool_started',{...toolEvent,summary:summarizeTool(toolEvent.name,args)});
             if(!tools.some(tool=>tool.function.name===call.function.name))throw new Error('Outil non disponible pour ce rôle ou ce tour : livrer avec submit_work.');
             if(call.function.name==='submit_work') {
               if(submission)throw new Error('Un seul livrable est autorisé par tour.');
@@ -139,6 +143,7 @@ export class AgentRunner {
               if(call.function.name==='run_checks'&&!result.ok&&++run.testFailures>this.profile.limits.testCorrections)throw new Error('Limite de corrections des tests atteinte.');
             }
           }catch(error){ensureCurrent();result={error:error.message};}
+          this.store.event(ticket.id,'tool_finished',{...toolEvent,ok:!result.error&&result.ok!==false,summary:summarizeTool(toolEvent.name,args,result)});
           run.messages.push({role:'tool',tool_call_id:call.id,content:JSON.stringify(result)});
         }
         persist();
