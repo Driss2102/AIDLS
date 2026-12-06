@@ -3,13 +3,14 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": { "node": ">=24.15" },
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test",
+    "test": "node --test test/*.test.mjs",
     "check:context": "node scripts/check-context.mjs",
     "check": "npm run check:context && npm test",
-    "demo:change": "node scripts/demo-change.mjs",
-    "clickup": "node scripts/clickup.mjs"
+    "workflow": "node --env-file-if-exists=.env.local workflow/server.mjs",
+    "workflow:setup": "node workflow/setup.mjs",
+    "test:workflow": "node --test test/workflow*.test.mjs"
   }
 }
