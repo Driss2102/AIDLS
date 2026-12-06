@@ -156,3 +156,9 @@ test('GitHub réutilise la session Git en mémoire et une clé explicite reste p
   assert.equal(await client.getToken(),'existing-git-session');assert.equal(await client.getToken(),'existing-git-session');assert.equal(calls,1);
   configured='explicit-key';assert.equal(await client.getToken(),'explicit-key');assert.equal(calls,1);
 });
+
+test('vider le besoin suspend aussi le travail et aucune reprise n’est approuvée avant sa restauration',async t=>{
+  const f=fixture(t);await f.engine.tick();f.setSource(task(''));await f.engine.sync();
+  assert.equal(f.store.get('task1').status,'awaiting_change_approval');assert.equal(f.store.get('task1').revision,2);
+  await assert.rejects(decide(f),/vidé/);assert.equal(f.store.get('task1').status,'awaiting_change_approval');
+});

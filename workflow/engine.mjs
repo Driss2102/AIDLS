@@ -22,8 +22,8 @@ export class Engine {
   }
   ingest(task) {
     const snapshot=businessSnapshot(task);
-    if(!snapshot.name||!snapshot.business)return null;
     let ticket=this.store.get(task.id);
+    if((!snapshot.name||!snapshot.business)&&!ticket)return null;
     if(!ticket) {
       ticket=newTicket(task.id,snapshot);this.store.save(ticket);this.store.event(ticket.id,'ticket_created',{revision:1});
       this.notify(ticket,'created','Nouveau besoin reçu. L’agent PO prépare la clarification et le parcours.','po');
@@ -51,11 +51,11 @@ export class Engine {
     this.ensure(id,revision,options);
     const task=await this.clickup.task(id);
     const snapshot=businessSnapshot(task);
+    this.ingest(task);
     if(!snapshot.business||!snapshot.name) {
-      const ticket=this.store.get(id);ticket.status='blocked';ticket.error='Le besoin a été vidé dans ClickUp. Renseigner le ticket avant de reprendre.';this.store.save(ticket);
-      const error=new Error(ticket.error);error.stale=true;throw error;
+      const error=new Error('Le besoin a été vidé dans ClickUp. Renseigner le ticket avant de reprendre.');error.stale=true;throw error;
     }
-    this.ingest(task);return this.ensure(id,revision,options);
+    return this.ensure(id,revision,options);
   }
   async flush() {
     if(this.flushing)return;
