@@ -6,8 +6,9 @@ Le projet de démonstration est une application de réservation de salles.
 
 ## Démarrer
 
-Node.js **24.15+**, Git et des clés OpenRouter, ClickUp et GitHub sont nécessaires
-pour les intégrations réelles. Aucun package npm à installer.
+Node.js **24.15+**, Git et des accès OpenRouter, ClickUp et GitHub sont nécessaires.
+La session Git existante est réutilisée si disponible ; sinon fournir un token
+GitHub. Aucun package npm à installer.
 
 ```powershell
 ./Start-AIDLS.ps1

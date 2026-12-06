@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
 import { git } from './workspace.mjs';
+import { gitHubCredential } from './credentials.mjs';
 
 async function jsonRequest(url,options={}) {
   const response=await fetch(url,{...options,signal:options.signal??AbortSignal.timeout(20000)});
@@ -55,16 +56,21 @@ export class ClickUp {
   status(id,status){return this.request(`/task/${id}`,'PUT',{status});}
 }
 export class GitHub {
-  constructor(profile,getSettings){this.profile=profile;this.getSettings=getSettings;}
-  request(path,method='GET',body){
-    const token=this.getSettings().githubToken;
-    if(!token) throw new Error('Configurer la clé GitHub dans Configuration.');
+  constructor(profile,getSettings,credentialProvider=gitHubCredential){this.profile=profile;this.getSettings=getSettings;this.credentialProvider=credentialProvider;this.gitCredential=null;this.credentialAttempt=null;}
+  async getToken(){
+    if(this.getSettings().githubToken)return this.getSettings().githubToken;
+    if(!this.credentialAttempt)this.credentialAttempt=this.credentialProvider(this.profile.root,this.profile.repository).then(value=>this.gitCredential=value).catch(()=>null);
+    return this.credentialAttempt;
+  }
+  async request(path,method='GET',body){
+    const token=await this.getToken();
+    if(!token) throw new Error('Configurer une clé GitHub ou une connexion Git Credential Manager.');
     return jsonRequest(`https://api.github.com${path}`,{method,headers:{Authorization:`Bearer ${token}`,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28','Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
   }
   repo(path,method,body){return this.request(`/repos/${this.profile.repository}${path}`,method,body);}
   async publish(ticket,body,ensureCurrent){
     ensureCurrent();
-    const token=this.getSettings().githubToken;
+    const token=await this.getToken();
     if(!token) throw new Error('Configurer la clé GitHub pour publier la PR.');
     const askpass=resolve(this.profile.root,'workflow',process.platform==='win32'?'askpass.cmd':'askpass.mjs');
     await git(['-c','credential.helper=','-c',`core.askPass=${askpass}`,'push','origin',`HEAD:refs/heads/${ticket.branch}`],ticket.worktree,{env:{GIT_TERMINAL_PROMPT:'0',GIT_ASKPASS:askpass,AIDLS_PUSH_TOKEN:token},timeout:60000});

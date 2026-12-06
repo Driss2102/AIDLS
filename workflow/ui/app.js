@@ -9,7 +9,7 @@ async function api(path,body){
 }
 async function act(fn){try{await fn();signature='';await refresh();}catch(error){notice(error.message,true);}}
 function render(){
-  $('#connections').innerHTML=[['openrouter','OpenRouter'],['clickup','ClickUp'],['github','GitHub']].map(([key,label])=>`<span class="pill ${state.configuration[key]?'good':'warn'}">${label} · ${state.configuration[key]?'clé enregistrée':'à configurer'}</span>`).join('');
+  $('#connections').innerHTML=[['openrouter','OpenRouter'],['clickup','ClickUp'],['github','GitHub']].map(([key,label])=>`<span class="pill ${state.configuration[key]?'good':'warn'}">${label} · ${state.configuration[key]?(key==='github'&&state.configuration.githubSource==='git'?'session Git existante':'clé enregistrée'):'à configurer'}</span>`).join('');
   $('#count').textContent=state.tickets.length;
   $('#tickets').innerHTML=state.tickets.map(t=>`<button class="ticket ${t.id===selected?'active':''}" data-ticket="${esc(t.id)}"><strong>${esc(t.name)}</strong><small>V${t.revision} · ${esc(labels[t.status]??t.status)}</small></button>`).join('')||'<p class="help">Aucun ticket reçu.</p>';
   $('#footer').textContent=`${state.profile.repository} · Modèle ${state.configuration.model} · ${state.calls.filter(c=>c.day===new Date().toISOString().slice(0,10)).length}/${state.profile.limits.daily} appels aujourd’hui · ${state.outbox.length} synchronisation(s) en attente · Dernière lecture ClickUp : ${state.lastSync?new Date(state.lastSync).toLocaleTimeString('fr'):'en attente'}`;

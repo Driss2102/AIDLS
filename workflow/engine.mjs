@@ -73,10 +73,8 @@ export class Engine {
           await this.clickup.commentOnce(target,item.value.key,item.value.text.slice(0,10000));
           await this.clickup.status(target,item.value.status);
         } else if(item.kind==='pr_draft') {
-          if(!this.getSettings().githubToken)continue;
           await this.github.draft(item.value.pr);
         } else if(item.kind==='pr_comment') {
-          if(!this.getSettings().githubToken)continue;
           await this.github.commentOnce(item.value.pr,item.value.key,item.value.text);
         }
         this.store.sent(item.id);

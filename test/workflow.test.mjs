@@ -149,3 +149,10 @@ test('reprise après livraison IA persistée : le résultat est réutilisé sans
   await f.engine.tick({sync:false});
   assert.equal(f.counts.calls.length,0);assert.equal(f.store.get('task1').artifacts.at(-1).report,'Résultat déjà sauvegardé');
 });
+
+test('GitHub réutilise la session Git en mémoire et une clé explicite reste prioritaire',async()=>{
+  let configured='',calls=0;
+  const client=new GitHub({root:'.',repository:'owner/repo'},()=>({githubToken:configured}),async()=>{calls++;return 'existing-git-session';});
+  assert.equal(await client.getToken(),'existing-git-session');assert.equal(await client.getToken(),'existing-git-session');assert.equal(calls,1);
+  configured='explicit-key';assert.equal(await client.getToken(),'explicit-key');assert.equal(calls,1);
+});

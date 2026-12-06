@@ -14,7 +14,9 @@ transmettent pas leurs identifiants au programme autonome.
   `openrouter/free`. Un modèle explicite doit se terminer par `:free`.
 - ClickUp : Settings → Apps → API Token, avec accès à la liste **AI Workflow Demo**
   de Team Space, configurée dans le profil.
-- GitHub : token personnel limité à `Driss2102/AIDLS`, avec **Contents**,
+- GitHub : la session Git Credential Manager existante est réutilisée en mémoire
+  si disponible, sans copier le jeton dans un fichier. Sinon, token personnel
+  limité à `Driss2102/AIDLS`, avec **Contents**,
   **Pull requests** et **Issues** en lecture/écriture, **Actions** et **Metadata**
   en lecture. Les commits de tickets ne modifient pas les workflows GitHub.
 

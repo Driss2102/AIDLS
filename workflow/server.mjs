@@ -34,7 +34,7 @@ export function createWorkflowServer({engine,store,profile,getSettings=()=>setti
       if(request.method==='GET'&&path==='/api/state') {
         const config=getSettings();
         const tickets=store.list().map(t=>({...t,expectedApproval:expectedApproval(t),runs:t.runs.map(({messages,...run})=>run)}));
-        return json(response,200,{token,profile:{id:profile.id,name:profile.name,repository:profile.repository,listId:profile.clickupListId,human:profile.human,limits:profile.limits},roles:LABELS,tickets,calls:store.calls(),outbox:store.pending().map(({value,...row})=>row),lastSync:store.meta('lastSync'),syncError:store.meta('syncError'),busy:engine.busy,configuration:{openrouter:!!config.openrouterKey,clickup:!!config.clickupToken,github:!!config.githubToken,model:config.model}});
+        return json(response,200,{token,profile:{id:profile.id,name:profile.name,repository:profile.repository,listId:profile.clickupListId,human:profile.human,limits:profile.limits},roles:LABELS,tickets,calls:store.calls(),outbox:store.pending().map(({value,...row})=>row),lastSync:store.meta('lastSync'),syncError:store.meta('syncError'),busy:engine.busy,configuration:{openrouter:!!config.openrouterKey,clickup:!!config.clickupToken,github:!!config.githubToken||!!engine.github?.gitCredential,githubSource:config.githubToken?'token':engine.github?.gitCredential?'git':'missing',model:config.model}});
       }
       const detail=/^\/api\/tickets\/([\w-]+)$/.exec(path);
       if(request.method==='GET'&&detail) {
@@ -94,6 +94,7 @@ export async function start(root=ROOT) {
   const profile=loadProfile(root),getSettings=()=>settings(root);
   const store=new Store(resolve(root,'.runtime','workflow.sqlite'));
   const clickup=new ClickUp(profile,getSettings),github=new GitHub(profile,getSettings);
+  void github.getToken();
   const agent=new AgentRunner({store,profile,getSettings});
   const engine=new Engine({store,profile,getSettings,agent,clickup,github});
   const server=createWorkflowServer({engine,store,profile,getSettings});
